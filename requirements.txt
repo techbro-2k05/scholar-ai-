@@ -1,0 +1,12 @@
+Django==6.0.1
+djangorestframework==3.16.1
+djangorestframework_simplejwt==5.5.1
+django-cors-headers==4.9.0
+python-dotenv==1.2.3
+Pillow==12.3.0
+PyPDF2==3.0.1
+pydantic>=2.10.0
+
+# Optional: LLM providers (install for production LLM usage)
+# google-genai>=1.60.0
+# ollama>=0.4.7

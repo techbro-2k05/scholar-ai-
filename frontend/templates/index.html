@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scholar AI — Paper Analysis</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div id="app">
+    <header class="header">
+      <div class="header-inner">
+        <a href="/" class="logo">
+          <span class="logo-icon">◈</span>
+          Scholar AI
+        </a>
+        <nav id="nav" class="nav hidden"></nav>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- Auth Screen -->
+      <section id="screen-auth" class="screen">
+        <div class="auth-card">
+          <div class="auth-tabs">
+            <button class="auth-tab active" data-tab="login">Sign In</button>
+            <button class="auth-tab" data-tab="register">Register</button>
+          </div>
+
+          <form id="form-login" class="auth-form">
+            <h1>Welcome back</h1>
+            <p class="subtitle">Analyze research papers for bias, quality, and viva prep.</p>
+            <div class="field">
+              <label for="login-username">Username</label>
+              <input id="login-username" type="text" required autocomplete="username">
+            </div>
+            <div class="field">
+              <label for="login-password">Password</label>
+              <input id="login-password" type="password" required autocomplete="current-password">
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+          </form>
+
+          <form id="form-register" class="auth-form hidden">
+            <h1>Create account</h1>
+            <p class="subtitle">Join Scholar AI to upload and analyze papers.</p>
+            <div class="grid-2">
+              <div class="field">
+                <label for="reg-username">Username</label>
+                <input id="reg-username" type="text" required>
+              </div>
+              <div class="field">
+                <label for="reg-email">Email</label>
+                <input id="reg-email" type="email" required>
+              </div>
+            </div>
+            <div class="field">
+              <label for="reg-password">Password</label>
+              <input id="reg-password" type="password" required minlength="8">
+            </div>
+            <div class="field">
+              <label for="reg-name">Student Name</label>
+              <input id="reg-name" type="text" required>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="reg-branch">Branch</label>
+                <input id="reg-branch" type="text" required placeholder="Computer Science">
+              </div>
+              <div class="field">
+                <label for="reg-year">Year</label>
+                <input id="reg-year" type="text" required placeholder="3">
+              </div>
+            </div>
+            <div class="field">
+              <label for="reg-role">Role (optional)</label>
+              <select id="reg-role">
+                <option value="student">Student</option>
+                <option value="ta">Teaching Assistant</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Dashboard -->
+      <section id="screen-dashboard" class="screen hidden">
+        <div class="page-header">
+          <div>
+            <h1 id="dashboard-heading">Dashboard</h1>
+            <p id="welcome-text" class="subtitle"></p>
+          </div>
+          <button id="btn-upload-nav" class="btn btn-primary">Upload Paper</button>
+        </div>
+
+        <div id="papers-list" class="papers-grid"></div>
+        <div id="papers-empty" class="empty-state hidden">
+          <div class="empty-icon">📄</div>
+          <h3>No papers yet</h3>
+          <p>Upload your first research paper to get started.</p>
+          <button class="btn btn-primary" id="btn-upload-empty">Upload Paper</button>
+        </div>
+
+        <div class="panel dashboard-settings hidden" id="grice-panel">
+          <h2>Global Grice weights</h2>
+          <p class="subtitle">These weights apply to future paper analyses. Existing reports keep the weights used when they were evaluated.</p>
+          <form id="form-grice" class="grice-form">
+            <div class="grice-sliders" id="grice-sliders"></div>
+            <p class="grice-total">Total: <strong id="grice-total">100</strong>/100</p>
+            <button type="submit" class="btn btn-secondary">Save global weights</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Upload -->
+      <section id="screen-upload" class="screen hidden">
+        <div class="page-header">
+          <h1>Upload Paper</h1>
+          <button class="btn btn-ghost" id="btn-back-dashboard">← Back</button>
+        </div>
+        <div class="upload-card">
+          <form id="form-upload">
+            <div class="dropzone" id="dropzone">
+              <input id="pdf-file" type="file" accept=".pdf" required hidden>
+              <div class="dropzone-content">
+                <span class="dropzone-icon">📎</span>
+                <p>Drag & drop a PDF here, or <button type="button" class="link-btn" id="btn-browse">browse</button></p>
+                <p class="dropzone-hint" id="file-name">PDF only, max 20MB</p>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="btn-analyze">
+              Upload & Analyze
+            </button>
+          </form>
+          <div id="upload-progress" class="progress-panel hidden">
+            <div class="spinner"></div>
+            <p>Analyzing paper… extracting text, detecting bias, generating viva questions.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Results -->
+      <section id="screen-results" class="screen hidden">
+        <div class="page-header">
+          <div>
+            <h1 id="results-title">Analysis Results</h1>
+            <p id="results-meta" class="subtitle"></p>
+          </div>
+          <button class="btn btn-ghost" id="btn-back-results">← Dashboard</button>
+        </div>
+
+        <div class="results-grid">
+          <div class="metric-cards">
+            <div class="metric-card">
+              <span class="metric-label">Bias Score</span>
+              <span class="metric-value" id="metric-bias">—</span>
+              <canvas id="bias-chart" width="120" height="120"></canvas>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Quality Score</span>
+              <span class="metric-value quality" id="metric-quality">—</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Processing</span>
+              <span class="metric-value small" id="metric-time">—</span>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2>Bias Summary</h2>
+            <p id="bias-summary" class="summary-text"></p>
+          </div>
+
+          <div class="panel">
+            <h2>Grice's Maxims Coverage</h2>
+            <div id="grice-bars" class="grice-bars"></div>
+          </div>
+
+          <div class="panel full-width" id="analysis-report-panel">
+            <h2>Detailed Analysis Report</h2>
+            <div id="analysis-report-content" class="analysis-report-content"></div>
+          </div>
+
+          <div class="panel full-width">
+            <h2>Bloom's Taxonomy Viva Questions</h2>
+            <div id="viva-list" class="viva-list"></div>
+          </div>
+
+          <div class="panel full-width" id="bias-detections-panel">
+            <h2>Detected Biases</h2>
+            <div id="bias-list" class="bias-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast-container" class="toast-container"></div>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
