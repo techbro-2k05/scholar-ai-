@@ -1,0 +1,51 @@
+flowchart LR
+    Browser[Browser\nVanilla JS SPA + Chart.js]
+    Templates[Django template\nfrontend/templates/index.html]
+    Static[Static assets\napp.js + app.css]
+    API[Django REST API\nJWT authentication + DRF throttles]
+    Auth[Auth and roles\nUser + UserProfile\nStudent / TA / Admin]
+    Papers[Paper workflow\nUpload, ownership, report access]
+    Weights[Global Grice weights\nTA-only, sum = 100]
+    Viva[Viva workflow\nSave, lock, evaluate, override]
+    Analysis[Analysis orchestration\nPDF ingestion + report assembly]
+    PDF[PyPDF2 extraction\nsection detection + chunks.json]
+    Provider[LLM provider abstraction]
+    Mock[Mock provider]
+    Gemini[Gemini provider]
+    Ollama[Ollama provider]
+    Grading[AI answer grading\nmodel answer vs student answer\n0-10 score + feedback]
+    Validation[Pydantic validation\nDeterministic weighted scoring]
+    DB[(SQLite dev DB\nPostgreSQL recommended)]
+    Media[(Media storage\nPDFs + analysis metadata)]
+
+    Browser --> Templates
+    Browser --> Static
+    Browser -->|HTTPS /api + JWT| API
+    API --> Auth
+    API --> Papers
+    API --> Weights
+    API --> Viva
+    API --> Analysis
+    Auth --> DB
+    Papers --> DB
+    Weights --> DB
+    Viva --> DB
+    Papers --> Media
+    Analysis --> PDF
+    PDF --> Media
+    Analysis --> Provider
+    Provider --> Mock
+    Provider --> Gemini
+    Provider --> Ollama
+    Provider --> Validation
+    Viva -->|on student lock| Grading
+    Grading --> Provider
+    Grading --> DB
+    Validation --> DB
+
+    classDef client fill:#18324a,stroke:#5aa9e6,color:#fff;
+    classDef service fill:#244b3b,stroke:#55c98a,color:#fff;
+    classDef data fill:#4c3b24,stroke:#e0a458,color:#fff;
+    class Browser,Templates,Static client;
+    class API,Auth,Papers,Weights,Viva,Analysis,PDF,Provider,Mock,Gemini,Ollama,Grading,Validation service;
+    class DB,Media data;

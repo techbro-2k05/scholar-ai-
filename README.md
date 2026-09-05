@@ -27,6 +27,13 @@ The main product workflow is implemented and validated:
 - Mock, Gemini, and Ollama providers support viva-answer grading through the same provider interface.
 - The current backend suite contains 38 passing tests.
 
+## Design Documentation
+
+- [Architecture review](ARCHITECTURE_REVIEW.md) — finalized architecture assessment, strengths, risks, mitigations, and production recommendations.
+- [Architecture diagram](architecture.mmd) — Mermaid component and data-flow diagram.
+- [Requirements catalog](REQUIREMENTS.md) — functional and non-functional requirements served by the website.
+- [Design choices](DESIGN_CHOICES.md) — implementation decisions and their rationale.
+
 ## Quick Start
 
 ```powershell
