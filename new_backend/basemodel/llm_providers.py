@@ -16,11 +16,11 @@ from .evaluation import (
 from .heuristics import build_claim_metric_pairs
 from .json_extraction import parse_json
 from .prompts import (
-    build_batch_claim_audit_prompt,
     build_full_analysis_prompt,
+    build_viva_prompt,
+    build_batch_claim_audit_prompt,
     build_viva_answer_grading_prompt,
 )
-
 logger = logging.getLogger(__name__)
 
 
@@ -78,6 +78,7 @@ class LLMProvider(ABC):
         sections: dict[str, str],
         weights: dict[str, int] | None = None,
     ) -> dict[str, Any]:
+
         weights = weights or dict(DEFAULT_GRICE_WEIGHTS)
 
         claim_pairs = build_claim_metric_pairs(sections)
@@ -85,16 +86,53 @@ class LLMProvider(ABC):
         bias_block = aggregate_claim_audits(claim_audits)
         audit_summary = summarize_claim_audits_for_prompt(claim_audits)
 
-        raw_llm_output = self.analyze_paper(sections, weights, audit_summary)
+        raw_llm_output = self.analyze_paper(
+            sections,
+            weights,
+            audit_summary,
+        )
+
         if not isinstance(raw_llm_output, dict):
             raw_llm_output = {}
 
-        if not raw_llm_output.get('claim_audits') and not raw_llm_output.get('claim_bias_audit'):
-            raw_llm_output['claim_audits'] = claim_audits
+        # Generate viva questions separately.
+        raw_llm_output['viva_questions'] = self.generate_viva_questions(sections)
+
+        # Claim audits come exclusively from the dedicated claim-auditing stage.
+        raw_llm_output['claim_audits'] = claim_audits
+
         if not raw_llm_output.get('viva_questions'):
             raw_llm_output['viva_questions'] = FALLBACK_VIVA
 
+        print("\n" + "=" * 80)
+        print("RAW LLM OUTPUT")
+        print("=" * 80)
+        print("TYPE:", type(raw_llm_output))
+        print("LENGTH:", len(str(raw_llm_output)))
+        print(
+            "KEYS:",
+            list(raw_llm_output.keys())
+            if isinstance(raw_llm_output, dict)
+            else "NOT A DICT"
+        )
+        print(
+            "HAS DIAGNOSTIC:",
+            isinstance(raw_llm_output, dict)
+            and "diagnostic_evaluation" in raw_llm_output,
+        )
+        print(
+            "HAS CLAIM AUDITS:",
+            isinstance(raw_llm_output, dict)
+            and "claim_audits" in raw_llm_output,
+        )
+        print("-" * 80)
+        print(raw_llm_output)
+        print("=" * 80)
+        print("RAW LLM OUTPUT END")
+        print("=" * 80 + "\n")
+
         llm_input = EvaluatorLLMInput.model_validate(raw_llm_output)
+
         verified_report = FinalVerifiedReport.from_llm_evaluation(
             llm_data=llm_input,
             ta_weights=weights,
@@ -131,7 +169,10 @@ class LLMProvider(ABC):
             'claim_audits': claim_audits,
             'claim_bias_audit': claim_audits,
             'grice_evaluation': report_dump.get('grice_evaluation', {}),
-            'statistical_score_justification': report_dump.get('statistical_score_justification', {}),
+            'statistical_score_justification': report_dump.get(
+                'statistical_score_justification',
+                {},
+            ),
         }
 
         return {
@@ -140,6 +181,7 @@ class LLMProvider(ABC):
             'quality_score': quality_score,
             'quality_feedback': quality_feedback,
             'grice_coverage': maxim_scores,
+            'diagnostic_evaluation': verified_report.diagnostic_evaluation.model_dump(),
             'viva_questions': [q.model_dump() for q in verified_report.viva_questions],
             'bias_detections': bias_block['bias_detections'],
             'claim_audits': claim_audits,
@@ -346,14 +388,52 @@ class OllamaLLMProvider(LLMProvider):
         weights: dict[str, int] | None = None,
         claim_audit_summary: str | None = None,
     ) -> dict[str, Any]:
-        prompt = build_full_analysis_prompt(sections, weights, claim_audit_summary)
+        prompt = build_full_analysis_prompt(
+            sections,
+            weights,
+            claim_audit_summary,
+        )
         payload = parse_json(self._call(prompt))
         return payload if isinstance(payload, dict) else {}
 
-    def grade_viva_answer(self, question: str, model_answer: str, student_answer: str) -> dict[str, Any]:
-        payload = parse_json(self._call(build_viva_answer_grading_prompt(question, model_answer, student_answer)))
-        return VivaAnswerEvaluation.model_validate(payload).model_dump()
+    def generate_viva_questions(
+        self,
+        sections: dict[str, str],
+    ) -> list[dict[str, Any]]:
+        prompt = build_viva_prompt(sections)
+        payload = parse_json(self._call(prompt))
 
+        if not isinstance(payload, dict):
+            return []
+
+        viva_questions = payload.get('viva_questions', [])
+
+        if not isinstance(viva_questions, list):
+            return []
+
+        for question in viva_questions:
+            if isinstance(question, dict):
+                if 'bloom_level' not in question and 'bloom_level: ' in question:
+                    question['bloom_level'] = question.pop('bloom_level: ')
+
+        return viva_questions
+
+    def grade_viva_answer(
+        self,
+        question: str,
+        model_answer: str,
+        student_answer: str,
+    ) -> dict[str, Any]:
+        payload = parse_json(
+            self._call(
+                build_viva_answer_grading_prompt(
+                    question,
+                    model_answer,
+                    student_answer,
+                )
+            )
+        )
+        return VivaAnswerEvaluation.model_validate(payload).model_dump()
 
 def get_llm_provider() -> LLMProvider:
     provider = getattr(settings, 'LLM_PROVIDER', 'mock').lower()

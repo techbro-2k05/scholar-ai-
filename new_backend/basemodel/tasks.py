@@ -171,6 +171,7 @@ def analyze_document(document_analysis_id: int, file_path: str | None = None) ->
         document_analysis.bias_score = results.get('bias_score')
         document_analysis.quality_score = results.get('quality_score')
         document_analysis.grice_coverage = results.get('grice_coverage', {})
+        document_analysis.diagnostic_evaluation = results.get('diagnostic_evaluation', {})
         document_analysis.viva_questions = results.get('viva_questions', [])
         document_analysis.analysis_report = results.get('analysis_report') or {
             'overall_quality_score': results.get('quality_score'),
@@ -203,6 +204,7 @@ def analyze_document(document_analysis_id: int, file_path: str | None = None) ->
             bias_score_snapshot=document_analysis.bias_score,
             quality_score_snapshot=document_analysis.quality_score,
             grice_coverage_snapshot=document_analysis.grice_coverage,
+            diagnostic_evaluation_snapshot=document_analysis.diagnostic_evaluation,
             llm_provider=getattr(settings, 'LLM_PROVIDER', 'mock'),
             llm_model=llm_provider.model_name,
             processing_time_seconds=round(time.time() - start_time, 2),
