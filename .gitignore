@@ -30,3 +30,6 @@ doc_extract.txt
 # OS
 .DS_Store
 Thumbs.db
+
+dataset/*
+!dataset/.gitkeep

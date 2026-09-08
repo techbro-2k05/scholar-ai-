@@ -104,32 +104,32 @@ class LLMProvider(ABC):
         if not raw_llm_output.get('viva_questions'):
             raw_llm_output['viva_questions'] = FALLBACK_VIVA
 
-        print("\n" + "=" * 80)
-        print("RAW LLM OUTPUT")
-        print("=" * 80)
-        print("TYPE:", type(raw_llm_output))
-        print("LENGTH:", len(str(raw_llm_output)))
-        print(
-            "KEYS:",
-            list(raw_llm_output.keys())
-            if isinstance(raw_llm_output, dict)
-            else "NOT A DICT"
-        )
-        print(
-            "HAS DIAGNOSTIC:",
-            isinstance(raw_llm_output, dict)
-            and "diagnostic_evaluation" in raw_llm_output,
-        )
-        print(
-            "HAS CLAIM AUDITS:",
-            isinstance(raw_llm_output, dict)
-            and "claim_audits" in raw_llm_output,
-        )
-        print("-" * 80)
-        print(raw_llm_output)
-        print("=" * 80)
-        print("RAW LLM OUTPUT END")
-        print("=" * 80 + "\n")
+        # print("\n" + "=" * 80)
+        # print("RAW LLM OUTPUT")
+        # print("=" * 80)
+        # print("TYPE:", type(raw_llm_output))
+        # print("LENGTH:", len(str(raw_llm_output)))
+        # print(
+        #     "KEYS:",
+        #     list(raw_llm_output.keys())
+        #     if isinstance(raw_llm_output, dict)
+        #     else "NOT A DICT"
+        # )
+        # print(
+        #     "HAS DIAGNOSTIC:",
+        #     isinstance(raw_llm_output, dict)
+        #     and "diagnostic_evaluation" in raw_llm_output,
+        # )
+        # print(
+        #     "HAS CLAIM AUDITS:",
+        #     isinstance(raw_llm_output, dict)
+        #     and "claim_audits" in raw_llm_output,
+        # )
+        # print("-" * 80)
+        # print(raw_llm_output)
+        # print("=" * 80)
+        # print("RAW LLM OUTPUT END")
+        # print("=" * 80 + "\n")
 
         llm_input = EvaluatorLLMInput.model_validate(raw_llm_output)
 

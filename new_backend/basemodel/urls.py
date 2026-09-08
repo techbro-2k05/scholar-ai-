@@ -11,6 +11,7 @@ from .views import (
     RefreshTokenView,
     RegisterView,
     VivaQuestionsView,
+    DatasetEvaluationView,
 )
 
 app_name = 'basemodel'
@@ -26,4 +27,6 @@ urlpatterns = [
     path('papers/<int:pk>/bias-detections/', BiasDetectionsView.as_view(), name='bias_detections'),
     path('papers/<int:pk>/analysis-history/', AnalysisHistoryView.as_view(), name='analysis_history'),
     path('grice/weights/', GriceWeightsView.as_view(), name='grice_weights'),
+    path('dataset/evaluate/', DatasetEvaluationView.as_view(),name='dataset_evaluate'), # New endpoint for benchmarking dataset evaluation
+
 ]
