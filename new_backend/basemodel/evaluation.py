@@ -49,6 +49,20 @@ class MaximEvaluation(BaseModel):
         }
 
 
+class DiagnosticCriterion(BaseModel):
+    score: float = Field(ge=0, le=100)
+    reason: str
+    evidence: str
+
+
+class DiagnosticEvaluation(BaseModel):
+    technical_correctness: DiagnosticCriterion
+    methodology: DiagnosticCriterion
+    experimental_evaluation: DiagnosticCriterion
+    novelty: DiagnosticCriterion
+    clarity: DiagnosticCriterion
+    reproducibility: DiagnosticCriterion
+
 class EvaluationVivaQuestion(BaseModel):
     question_text: str = Field(..., min_length=5)
     bloom_level: Literal['understand', 'apply']
@@ -120,6 +134,7 @@ class EvaluatorLLMInput(BaseModel):
     quality: MaximEvaluation
     relevance: MaximEvaluation
     manner: MaximEvaluation
+    diagnostic_evaluation: DiagnosticEvaluation | None = None
     claim_audits: list[ClaimAuditItem] = Field(default_factory=list)
     viva_questions: list[EvaluationVivaQuestion] = Field(..., min_length=1)
 
@@ -154,6 +169,7 @@ class EvaluatorLLMInput(BaseModel):
             'quality': maxim('quality'),
             'relevance': maxim('relevance'),
             'manner': maxim('manner'),
+            'diagnostic_evaluation': data.get('diagnostic_evaluation'),
             'claim_audits': audits,
             'viva_questions': viva,
         }
@@ -165,6 +181,7 @@ class FinalVerifiedReport(BaseModel):
     ta_weights: dict[str, int]
     overall_quality_score: float
     grice_evaluation: dict[str, Any]
+    diagnostic_evaluation: DiagnosticEvaluation
     statistical_score_justification: dict[str, Any]
     claim_bias_audit: list[ClaimAuditItem]
     viva_questions: list[EvaluationVivaQuestion]
@@ -251,6 +268,7 @@ class FinalVerifiedReport(BaseModel):
             ta_weights=ta_weights,
             overall_quality_score=round(weighted_score, 2),
             grice_evaluation=grice_dict,
+            diagnostic_evaluation=llm_data.diagnostic_evaluation,
             statistical_score_justification=stats_dict,
             claim_bias_audit=llm_data.claim_audits,
             viva_questions=llm_data.viva_questions[:5],
@@ -262,3 +280,4 @@ def maxim_scores_from_report(report: FinalVerifiedReport) -> dict[str, float]:
         key: float(block.get('score', 0))
         for key, block in report.grice_evaluation.items()
     }
+

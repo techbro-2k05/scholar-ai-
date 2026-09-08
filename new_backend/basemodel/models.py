@@ -67,6 +67,7 @@ class DocumentAnalysis(models.Model):
         validators=[MinValueValidator(0.0), MaxValueValidator(100.0)],
     )
     grice_coverage = models.JSONField(default=dict, blank=True)
+    diagnostic_evaluation = models.JSONField(default=dict, blank=True)
     viva_questions = models.JSONField(default=list, blank=True)
     analysis_report = models.JSONField(default=dict, blank=True)
     analysis_status = models.CharField(
@@ -275,6 +276,7 @@ class AnalysisHistory(models.Model):
     bias_score_snapshot = models.FloatField(blank=True, null=True)
     quality_score_snapshot = models.FloatField(blank=True, null=True)
     grice_coverage_snapshot = models.JSONField(default=dict, blank=True)
+    diagnostic_evaluation_snapshot = models.JSONField(default=dict, blank=True)
     llm_provider = models.CharField(max_length=50, blank=True, null=True)
     llm_model = models.CharField(max_length=100, blank=True, null=True)
     processing_time_seconds = models.FloatField(blank=True, null=True)

@@ -112,65 +112,258 @@ def build_full_analysis_prompt(
     audit_context = claim_audit_summary or 'No pre-computed claim audit available.'
 
     return f"""
-You are an academic examiner evaluating a student project report.
+You are a fair, rigorous, evidence-based academic examiner evaluating a
+student project report.
 
-CRITICAL INSTRUCTIONS:
-- Return ONLY a single valid JSON object matching the schema below.
-- Do NOT output markdown code fences (no ```json).
-- Do NOT output conversational text, greetings, or conclusions.
-- Do NOT compute weighted scores, z-scores, standard error, or confidence intervals (backend handles all math).
-- Target viva questions EXCLUSIVELY to Bloom's Taxonomy Level 2 (Understand) and Level 3 (Apply).
+IMPORTANT:
+- Return ONLY one valid JSON object matching the schema below.
+- Evaluate ONLY information supported by the supplied report.
+- Do not invent facts, experiments, results, citations, or deficiencies.
+- "Not demonstrated" does not automatically mean "incorrect".
+- Judge the project according to its actual objective, discipline, and
+  methodology. Do not impose irrelevant requirements.
+- Be neither overly lenient nor overly harsh.
+- Give credit for valid reasoning even if expressed differently from an
+  expected answer.
+- Do not reward verbosity or academic-sounding language.
+- Do not penalize concise writing when it is sufficient.
+- Evaluate each criterion independently and avoid double-penalizing the same
+  issue.
+- Do not calculate weighted scores or statistics; the backend does this.
 
-{build_grice_prompt_section(weights)}
 
-OUTPUT JSON SCHEMA:
+GRICE EVALUATION:
+
+Quantity ({weights.get('quantity', 25)}%):
+Judge whether enough relevant information is provided to understand and assess
+the work, including methodology, assumptions, procedure, results, and
+limitations where relevant.
+
+Quality ({weights.get('quality', 25)}%):
+Judge technical correctness, reasoning, methodological soundness, evidence,
+and whether conclusions follow from the reported results.
+
+Relevance ({weights.get('relevance', 25)}%):
+Judge alignment between the report, its stated objective, methodology,
+results, and conclusions.
+
+Manner ({weights.get('manner', 25)}%):
+Judge clarity, organization, terminology, consistency, and readability.
+Do not use writing quality as a proxy for technical correctness.
+
+SCORING:
+90-100 = Exceptional
+80-89  = Very good
+70-79  = Good
+60-69  = Adequate
+40-59  = Weak
+20-39  = Very weak
+0-19   = Fundamentally deficient
+
+Use the full scale. Scores above 90 require exceptional evidence; scores below
+40 require serious deficiencies. Do not default to 80 merely because the
+report is competent.
+
+DIAGNOSTIC EVALUATION:
+
+The diagnostic_evaluation object MUST contain EXACTLY these six fields:
+1. technical_correctness
+2. methodology
+3. experimental_evaluation
+4. novelty
+5. clarity
+6. reproducibility
+
+Do NOT rename, omit, substitute, or add fields.
+In particular, "manner" is NOT a diagnostic field; "reproducibility" IS.
+
+For every field return exactly:
+{{
+  "score": <float 0-100>,
+  "reason": "<concise explanation>",
+  "evidence": "<specific report evidence>"
+}}
+
+Assess:
+- technical_correctness: technical and logical soundness.
+- methodology: appropriateness and adequacy of the approach.
+- experimental_evaluation: quality of experiments/evidence supporting claims,
+  where applicable.
+- novelty: demonstrated originality or contribution; do not assume novelty.
+- clarity: clarity of technical ideas, methodology, results, and conclusions.
+- reproducibility: whether the reported work could be reproduced from the
+  information provided.
+
+All six fields are REQUIRED even when information is limited.
+
+EVALUATION PROCESS:
+Internally identify the project's objective, methodology, major results,
+whether conclusions are supported, and the strongest evidence/deficiency for
+each criterion. Do not output this reasoning.
+
+CLAIM AUDIT:
+
+The following results come from a separate claim-auditing stage:
+{audit_context}
+
+Use them only as evidence for Quality.
+Do not perform claim auditing again.
+Do not generate claim audit objects.
+Return "claim_audits": [] exactly.
+
+Do NOT:
+- replace "reproducibility" with "manner" or any other field.
+- omit any of the six diagnostic fields.
+- add fields such as "results", "summary", or "analysis".
+- generate any claim-audit objects; return "claim_audits": [].
+- add extra keys to diagnostic_evaluation.
+- rename JSON keys or add punctuation to key names.
+- output anything outside the JSON object.
+
+Remember:
+Grice fields = quantity, quality, relevance, manner.
+Diagnostic fields = technical_correctness, methodology,
+experimental_evaluation, novelty, clarity, reproducibility.
+These are separate and must not be mixed.
+
+OUTPUT:
+Return EXACTLY these top-level fields and no others:
+quantity, quality, relevance, manner, diagnostic_evaluation, claim_audits
+
+Do not add fields such as "results", "summary", "analysis", or
+"viva_questions".
+
 {{
   "quantity": {{
     "score": <float 0-100>,
-    "strengths": "<specific strong aspects in paper>",
-    "deficiencies": "<what was missing or under-reported>",
-    "actionable_remediation": "<concrete steps to improve>"
+    "strengths": "<specific evidence-based strengths>",
+    "deficiencies": "<specific deficiencies>",
+    "actionable_remediation": "<concrete improvement>"
   }},
   "quality": {{
     "score": <float 0-100>,
-    "strengths": "<valid empirical proofs and metrics>",
-    "deficiencies": "<weak assumptions or unverified claims>",
-    "actionable_remediation": "<concrete steps to improve>"
+    "strengths": "<specific evidence-based strengths>",
+    "deficiencies": "<specific deficiencies>",
+    "actionable_remediation": "<concrete improvement>"
   }},
   "relevance": {{
     "score": <float 0-100>,
-    "strengths": "<tight topical alignment points>",
-    "deficiencies": "<tangential sections or irrelevancies>",
-    "actionable_remediation": "<concrete steps to improve>"
+    "strengths": "<specific evidence-based strengths>",
+    "deficiencies": "<specific deficiencies>",
+    "actionable_remediation": "<concrete improvement>"
   }},
   "manner": {{
     "score": <float 0-100>,
-    "strengths": "<clarity and structural organization>",
-    "deficiencies": "<ambiguities or confusing mathematical notations>",
-    "actionable_remediation": "<concrete steps to improve>"
+    "strengths": "<specific evidence-based strengths>",
+    "deficiencies": "<specific deficiencies>",
+    "actionable_remediation": "<concrete improvement>"
   }},
-  "claim_audits": [
-    {{
-      "claim": "<claim text>",
-      "alignment_status": "UNDERSTATED" | "SUPPORTED" | "OVERCLAIMED" | "FALSE_OR_UNANCHORED",
-      "bias_indicators": ["<tag>"],
-      "delta_score": <float -1.0 to 1.0>,
-      "justification": "<concise reason>"
+  "diagnostic_evaluation": {{
+    "technical_correctness": {{
+      "score": <float 0-100>,
+      "reason": "<concise explanation>",
+      "evidence": "<specific report evidence>"
+    }},
+    "methodology": {{
+      "score": <float 0-100>,
+      "reason": "<concise explanation>",
+      "evidence": "<specific report evidence>"
+    }},
+    "experimental_evaluation": {{
+      "score": <float 0-100>,
+      "reason": "<concise explanation>",
+      "evidence": "<specific report evidence>"
+    }},
+    "novelty": {{
+      "score": <float 0-100>,
+      "reason": "<concise explanation>",
+      "evidence": "<specific report evidence>"
+    }},
+    "clarity": {{
+      "score": <float 0-100>,
+      "reason": "<concise explanation>",
+      "evidence": "<specific report evidence>"
+    }},
+    "reproducibility": {{
+      "score": <float 0-100>,
+      "reason": "<concise explanation>",
+      "evidence": "<specific report evidence>"
     }}
-  ],
+  }},
+  "claim_audits": []
+}}
+
+REPORT:
+
+[ABSTRACT]
+{sections.get('abstract', 'N/A')[:1200]}
+
+[INTRODUCTION]
+{sections.get('introduction', 'N/A')[:1200]}
+
+[METHODOLOGY]
+{sections.get('methodology', 'N/A')[:2500]}
+
+[RESULTS]
+{sections.get('results', 'N/A')[:1800]}
+
+[DISCUSSION]
+{sections.get('discussion', 'N/A')[:1000]}
+
+[CONCLUSION]
+{sections.get('conclusion', 'N/A')[:800]}
+"""
+
+
+def build_viva_prompt(sections: dict[str, str]) -> str:
+    return f"""
+You are a fair and evidence-based academic examiner evaluating a student
+project report.
+
+Generate exactly 5 viva questions based ONLY on the supplied report.
+
+RULES:
+- Use only information present in the report.
+- Do not use external knowledge or unrelated trivia.
+- Generate exactly 3 questions with bloom_level "understand".
+- Generate exactly 2 questions with bloom_level "apply".
+- Every question MUST contain ALL THREE fields:
+  question_text, bloom_level, model_answer.
+- model_answer is MANDATORY. NEVER omit it.
+- For EVERY question, you MUST provide a model_answer.
+- model_answer must be a concise 1-3 sentence answer key explaining what a
+  strong student answer should contain.
+- A question without a model_answer is INVALID and MUST NOT be returned.
+- Do not return a question first and add its answer later.
+- question_text must be the actual question, not a placeholder or description.
+- question_text must not contain XML, HTML, Markdown, tags, labels, or metadata.
+- Return ONLY valid JSON.
+
+IMPORTANT:
+Before returning the JSON, ensure that:
+1. There are exactly 5 questions.
+2. Every question has question_text.
+3. Every question has bloom_level.
+4. EVERY question has a non-empty model_answer.
+5. There are exactly 3 "understand" questions.
+6. There are exactly 2 "apply" questions.
+
+If you cannot provide a model_answer for a question, DO NOT include that
+question. Replace it with a question for which you can provide an answer.
+
+OUTPUT FORMAT:
+{{
   "viva_questions": [
     {{
-      "question_text": "<Bloom Level 2 or 3 question>",
-      "bloom_level": "understand" | "apply",
-      "model_answer": "<comprehensive examiner answer key>"
+      "question_text": "ACTUAL QUESTION",
+      "bloom_level": "understand",
+      "model_answer": "ACTUAL ANSWER KEY"
     }}
   ]
 }}
 
-CLAIM AUDIT SUMMARY (GROUND TRUTH):
-{audit_context}
+REPORT:
 
-REPORT SECTIONS:
 [ABSTRACT]
 {sections.get('abstract', 'N/A')[:1200]}
 

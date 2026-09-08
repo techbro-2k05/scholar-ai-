@@ -1,4 +1,5 @@
 import logging
+import os
 
 from django.db import transaction
 from django.contrib.auth.models import User
@@ -367,3 +368,129 @@ class AnalysisHistoryView(views.APIView):
         document_analysis = get_object_or_404(DocumentAnalysis, id=pk, user=request.user)
         history = AnalysisHistory.objects.filter(document_analysis=document_analysis)
         return Response(AnalysisHistorySerializer(history, many=True).data)
+
+
+class DatasetEvaluationView(views.APIView):
+    """
+    Dedicated endpoint for evaluating dataset PDFs.
+
+    This endpoint intentionally does NOT:
+    - create a DocumentAnalysis
+    - write analysis results to the database
+    - create BiasDetection/VivaQuestion records
+    - modify any existing API behavior
+
+    It only runs the existing Scholar AI evaluation pipeline
+    and returns the complete result as JSON.
+    """
+
+    permission_classes = [AllowAny]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        if 'pdf_file' not in request.FILES:
+            return Response(
+                {'error': 'No PDF file uploaded'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        pdf_file = request.FILES['pdf_file']
+
+        if not pdf_file.name.lower().endswith('.pdf'):
+            return Response(
+                {'error': 'Only PDF files are allowed'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        temp_path = None
+
+        try:
+            import os
+            import tempfile
+
+            from .evaluation import DEFAULT_GRICE_WEIGHTS
+            from .llm_providers import get_llm_provider
+            from .tasks import detect_sections, extract_pdf_text
+
+            # ---------------------------------------------------------
+            # 1. Save uploaded PDF temporarily
+            # ---------------------------------------------------------
+            with tempfile.NamedTemporaryFile(
+                suffix='.pdf',
+                delete=False,
+            ) as temp_file:
+
+                for chunk in pdf_file.chunks():
+                    temp_file.write(chunk)
+
+                temp_path = temp_file.name
+
+            # ---------------------------------------------------------
+            # 2. Use YOUR EXISTING PDF extraction
+            # ---------------------------------------------------------
+            text = extract_pdf_text(temp_path)
+
+            # ---------------------------------------------------------
+            # 3. Use YOUR EXISTING section detection
+            # ---------------------------------------------------------
+            sections = detect_sections(text)
+
+            # ---------------------------------------------------------
+            # 4. Use YOUR EXISTING LLM provider
+            # ---------------------------------------------------------
+            llm_provider = get_llm_provider()
+
+            # Explicitly use the benchmark weights you requested.
+            grice_weights = {
+                'quantity': 25,
+                'quality': 25,
+                'relevance': 25,
+                'manner': 25,
+            }
+
+            # ---------------------------------------------------------
+            # 5. Run YOUR ACTUAL Scholar AI evaluation
+            # ---------------------------------------------------------
+            results = llm_provider.run_full_analysis(
+                sections,
+                grice_weights,
+            )
+
+            # ---------------------------------------------------------
+            # 6. Return EVERYTHING
+            # ---------------------------------------------------------
+            return Response(
+                {
+                    'status': 'success',
+                    'filename': pdf_file.name,
+                    'provider': llm_provider.__class__.__name__,
+                    'model': llm_provider.model_name,
+                    'grice_weights': grice_weights,
+
+                    # The complete output of run_full_analysis()
+                    'result': results,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        except Exception as exc:
+            logger.exception(
+                'Dataset evaluation failed for %s',
+                pdf_file.name,
+            )
+
+            return Response(
+                {
+                    'status': 'failed',
+                    'filename': pdf_file.name,
+                    'error': str(exc),
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        finally:
+            # ---------------------------------------------------------
+            # 7. Always delete temporary PDF
+            # ---------------------------------------------------------
+            if temp_path and os.path.exists(temp_path):
+                os.unlink(temp_path)

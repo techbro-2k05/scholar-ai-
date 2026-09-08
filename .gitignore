@@ -1,11 +1,35 @@
+# Virtual environments
 venv/
+.venv/
+env/
+
+# Environment variables
+.env
+!.env.example
+
+# Python cache / compiled files
 __pycache__/
 *.py[cod]
+*$py.class
+
+# Django
 *.sqlite3
-.env
 media/
 staticfiles/
-doc_extract.txt
+
+# Logs
 *.log
+
+# Local/generated files
+doc_extract.txt
+
+# IDE
+.vscode/
+.idea/
+
+# OS
 .DS_Store
 Thumbs.db
+
+dataset/*
+!dataset/.gitkeep
